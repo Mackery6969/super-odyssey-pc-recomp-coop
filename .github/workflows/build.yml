@@ -78,6 +78,9 @@ jobs:
       # Wine detection being off (make test-win-native). Before the package: a broken one fails the run in minutes.
       - name: Native Windows runtime tests (make test-win-native test-nsz)
         run: make test-win-native test-nsz
+      # Online co-op's rooms and snapshots between players on this machine's own sockets (docs/ONLINE-COOP.md)
+      - name: Online co-op without the game (make test-coop)
+        run: make -j2 test-coop
       # Settings > Online's SMOO-Plus download and install, again with the parts only this machine has: WinHTTP
       # (runtime/updater.c's download_https_file) and Windows' own tar.exe (bsdtar, Windows 10 1803 and later), which
       # runtime/smoo_install.c's extractor names by its absolute path - not one found on the PATH, where this shell's

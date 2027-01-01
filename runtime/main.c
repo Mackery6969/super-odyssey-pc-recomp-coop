@@ -274,6 +274,7 @@ static void boot(const char *root) {
         odyssey_boot();
         odyssey_native_120_boot();
         odyssey_coop_boot();
+        odyssey_online_boot();
     }
 
     uint32_t stack_size = 0x100000;

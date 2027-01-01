@@ -1108,6 +1108,7 @@ static void player_movement(Cpu *c) {
             }
             atomic_store(&player_pos_ns, plat_now_ns());
         }
+        if (keeper >= GUEST_LO && keeper < GUEST_HI - 0x48) odyssey_online_player((const uint8_t *)(uintptr_t)keeper);
     }
     // Private diagnostic placement, enabled only by an explicit test variable.
     // Keep it confined to the verified 1.0.0 pose layout.

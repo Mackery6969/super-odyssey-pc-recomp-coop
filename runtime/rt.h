@@ -103,6 +103,8 @@ extern Game g_game;
 static inline bool game_is_odyssey(void) { return g_game == GAME_ODYSSEY; }
 void odyssey_boot(void);  // each boot after dispatch_init: Odyssey test tools (hle/odyssey_warp.c)
 void odyssey_coop_boot(void);
+void odyssey_online_boot(void);  // (hle/odyssey_online.c: online co-op, if asked for)
+void odyssey_online_player(const uint8_t *pose);  // Mario's pose keeper, after his movement of a tick
 void odyssey_native_120_boot(void);
 bool odyssey_native_120_enabled(void);  // (90 or 120 draws a second: the extra-draw loop on)
 bool odyssey_vrr_active(void);          // use a rolling cap in a prepared 120 Hz stage

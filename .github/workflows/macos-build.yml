@@ -38,6 +38,8 @@ jobs:
           make -j"$(sysctl -n hw.ncpu)" runtime-objs 2>&1 | tee build/check.log
       - name: Test the guest window's shared pages and aliases
         run: make test-mac-native
+      - name: Online co-op without the game
+        run: make -j2 test-coop
       # Settings > Online's SMOO-Plus download goes through runtime/updater.c's download_https_file, on macOS with the
       # system's /usr/bin/curl. The release's zip is fetched here (runtime/codemod.h's URL and pinned SHA-256), then
       # tests/smoo_install_test.c unpacks it and tests/download_https_test.c fetches it again through the transport
