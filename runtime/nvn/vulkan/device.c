@@ -3329,6 +3329,7 @@ static void quick_exit_handler(void) {
 #ifdef _WIN32
     input_haptics_shutdown();
 #endif
+    { extern void coop_stop(void); coop_stop(); }  // (runtime/coop/coop.h: the others see this player leave at once)
     static int trace = -1;
     if (trace < 0) trace = getenv("ODYSSEY_VK_TRACE") != NULL;
     { extern void sampler_flush(void); sampler_flush(); }  // (a sampling session still going: written out)

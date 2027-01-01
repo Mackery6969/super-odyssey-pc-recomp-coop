@@ -117,7 +117,7 @@ RT_SRC   := $(wildcard runtime/*.c) $(wildcard runtime/hle/*.c) $(wildcard runti
             $(wildcard runtime/nvn/*.c) $(wildcard runtime/nvn/maxwell/*.c) runtime/platform/$(PLATFORM).c \
             $(if $(filter windows,$(PLATFORM)),runtime/platform/windows_mem.c)
 RT_HDRS  := $(wildcard runtime/*.h) $(wildcard runtime/hle/*.h) $(wildcard runtime/platform/*.h) $(wildcard runtime/nvn/*.h) \
-            $(wildcard runtime/nvn/maxwell/*.h) $(wildcard runtime/nvn/vulkan/*.h) $(wildcard runtime/ui/*.h)
+            $(wildcard runtime/nvn/maxwell/*.h) $(wildcard runtime/nvn/vulkan/*.h) $(wildcard runtime/ui/*.h) runtime/coop/coop.h
 UI_SRC   := $(wildcard runtime/ui/*.mm)
 UI_OBJ   := $(patsubst runtime/%.mm,$(B)/rt/%.o,$(UI_SRC))
 IMGUI_OBJ := $(B)/imgui/imgui.o $(B)/imgui/imgui_draw.o $(B)/imgui/imgui_tables.o $(B)/imgui/imgui_widgets.o \
@@ -215,6 +215,14 @@ CXXFLAGS := -O2 -g -std=c++17 -I$(IMGUI) -I$(IMGUI)/backends -Iruntime -Iruntime
 
 all: $(EXE) $(if $(strip $(GEN_SRC)),$(GAMELIB))  # (strip: with no game code yet GEN_SRC is " ", which $(if) counts as set)
 
+# Online co-op (runtime/coop, docs/ONLINE-COOP.md): C++20 (std::span), with flags of its own
+COOP_SRC := $(wildcard runtime/coop/*.cpp) $(wildcard runtime/coop/net/*.cpp)
+COOP_OBJ := $(patsubst runtime/%.cpp,$(B)/rt/%.o,$(COOP_SRC))
+COOP_CXXFLAGS := -O2 -g -std=c++20 -Wall -Iruntime $(PREFIX_MAP)
+$(COOP_OBJ): $(B)/rt/%.o: runtime/%.cpp $(wildcard runtime/coop/*.h) $(wildcard runtime/coop/net/*.h)
+	@mkdir -p $(dir $@)
+	$(CXX) $(COOP_CXXFLAGS) -c $< -o $@
+
 # The C compiler's command line as the build runs it (the CI's guard: a Windows host's clang must come up in C mode -
 # see CLANG above; .github/workflows/build.yml compiles a C file with exactly this, before anything else is built)
 print-cc:
@@ -288,7 +296,7 @@ $(B)/rt/%.o: runtime/%.m $(RT_HDRS)
 # linked to a temp file, then renamed over: a copy of the game still running keeps its (old) file - relinking in
 # place gets running copies killed by macOS (code signature of the changed pages). The temp file keeps the real name
 # (in a folder of its own): on Windows the import library records the name the game code library loads it by.
-$(EXE): $(RT_OBJ) $(BACKEND_OBJ) $(UI_OBJ) $(IMGUI_OBJ)
+$(EXE): $(RT_OBJ) $(COOP_OBJ) $(BACKEND_OBJ) $(UI_OBJ) $(IMGUI_OBJ)
 	@mkdir -p $(dir $@)link
 	$(CXX) -o $(dir $@)link/$(notdir $@) $^ $(LDFLAGS)
 	mv -f $(dir $@)link/$(notdir $@) $@
@@ -377,7 +385,7 @@ codemod: $(EXE) $(if $(strip $(GEN_SRC)),$(GAMELIB))
 gen-objs: $(GEN_OBJ)
 
 # Runtime objects only (no generated code, no link): quick compile check
-runtime-objs: $(RT_OBJ) $(BACKEND_OBJ) $(UI_OBJ)
+runtime-objs: $(RT_OBJ) $(COOP_OBJ) $(BACKEND_OBJ) $(UI_OBJ)
 
 $(B)/ptbr-test-main.o: runtime/main.c $(RT_HDRS)
 	$(CC) $(RTFLAGS) -Dmain=ptbr_runtime_main -c $< -o $@
@@ -386,7 +394,7 @@ $(B)/ptbr-test.o: tools/test_ptbr_install.c runtime/ptbr_install.h
 	$(CC) $(RTFLAGS) -c $< -o $@
 
 PTBR_TEST := $(B)/test_ptbr_install$(if $(filter windows,$(PLATFORM)),.exe)
-$(PTBR_TEST): $(filter-out $(B)/rt/main.o,$(RT_OBJ)) $(BACKEND_OBJ) $(UI_OBJ) $(IMGUI_OBJ) $(B)/ptbr-test-main.o $(B)/ptbr-test.o
+$(PTBR_TEST): $(filter-out $(B)/rt/main.o,$(RT_OBJ)) $(COOP_OBJ) $(BACKEND_OBJ) $(UI_OBJ) $(IMGUI_OBJ) $(B)/ptbr-test-main.o $(B)/ptbr-test.o
 	$(CXX) -o $@ $^ $(filter-out -Wl$(comma)--out-implib% -Wl$(comma)--subsystem%,$(LDFLAGS))
 
 .PHONY: test-ptbr-installer
@@ -508,6 +516,15 @@ $(CLOCK_TEST): tests/gameplay_clock_test.c runtime/gameplay_clock.h
 .PHONY: test-gameplay-clock
 test-gameplay-clock: $(CLOCK_TEST)
 	$(CLOCK_TEST)
+
+# Online co-op without the game: rooms and snapshots between players on this computer's own sockets
+COOP_TEST := $(B)/test_coop$(if $(filter windows,$(PLATFORM)),.exe)
+$(COOP_TEST): tests/coop_test.cpp $(COOP_OBJ)
+	$(CXX) $(COOP_CXXFLAGS) -o $@ $^ $(if $(filter windows,$(PLATFORM)),-lws2_32) -lpthread
+.PHONY: test-coop test-coop-net test-coop-rooms
+test-coop: test-coop-net test-coop-rooms  # (-j2: side by side)
+test-coop-net test-coop-rooms: test-coop-%: $(COOP_TEST)
+	$(COOP_TEST) $*
 
 .PHONY: test-message-tags
 test-message-tags: $(MESSAGE_TAGS_TEST)
